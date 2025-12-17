@@ -41,8 +41,14 @@ for /f "tokens=*" %%i in ('node --version') do echo   Node.js: %%i
 for /f "tokens=*" %%i in ('wails version') do echo   Wails: %%i
 echo.
 
+:: 更新应用图标
+echo [1/4] 更新应用图标...
+copy /Y logo.png build\appicon.png >nul
+echo   完成
+echo.
+
 :: 安装前端依赖
-echo [1/3] 安装前端依赖...
+echo [2/4] 安装前端依赖...
 cd frontend
 call npm install --silent
 if %errorlevel% neq 0 (
@@ -56,7 +62,7 @@ echo   完成
 echo.
 
 :: 构建应用
-echo [2/3] 构建应用...
+echo [3/4] 构建应用...
 wails build
 if %errorlevel% neq 0 (
     echo [错误] 构建失败
@@ -67,7 +73,7 @@ echo   完成
 echo.
 
 :: 显示构建结果
-echo [3/3] 构建完成!
+echo [4/4] 构建完成!
 echo.
 echo 输出目录: build\bin\
 echo.
