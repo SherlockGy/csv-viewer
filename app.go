@@ -14,6 +14,8 @@ type App struct {
 	encodingService *services.EncodingService
 	csvService      *services.CSVService
 	fileManager     *services.FileManager
+	filterService   *services.FilterService
+	sortService     *services.SortService
 }
 
 // NewApp creates a new App application struct
@@ -21,11 +23,15 @@ func NewApp() *App {
 	encodingService := services.NewEncodingService()
 	csvService := services.NewCSVService(encodingService)
 	fileManager := services.NewFileManager(csvService)
+	filterService := services.NewFilterService(csvService)
+	sortService := services.NewSortService(csvService)
 
 	return &App{
 		encodingService: encodingService,
 		csvService:      csvService,
 		fileManager:     fileManager,
+		filterService:   filterService,
+		sortService:     sortService,
 	}
 }
 
@@ -105,4 +111,19 @@ func (a *App) SetReadOnly(fileID string, readOnly bool) error {
 // GetSupportedEncodings 获取支持的编码列表
 func (a *App) GetSupportedEncodings() []string {
 	return a.encodingService.GetSupportedEncodings()
+}
+
+// ApplyFilters 应用过滤条件
+func (a *App) ApplyFilters(fileID string, filters []models.FilterCriteria) (*models.FilterResult, error) {
+	return a.filterService.ApplyFilters(fileID, filters)
+}
+
+// GetUniqueValues 获取列的唯一值
+func (a *App) GetUniqueValues(fileID string, columnIndex int) ([]string, error) {
+	return a.filterService.GetUniqueValues(fileID, columnIndex)
+}
+
+// SortData 对数据进行排序
+func (a *App) SortData(fileID string, sorts []models.SortCriteria) (*models.SortResult, error) {
+	return a.sortService.Sort(fileID, sorts)
 }
