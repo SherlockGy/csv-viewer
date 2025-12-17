@@ -1,24 +1,10 @@
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { OpenCSVFile, GetChunk } from '../wailsjs/go/main/App'
-
-interface CSVFile {
-  id: string
-  fileName: string
-  totalRows: number
-  columnCount: number
-  headers: string[]
-  isDirty: boolean
-  isReadOnly: boolean
-  modifiedAt: string
-  config: {
-    delimiter: number  // rune 在 Go 中是 int32
-    encoding: string
-    hasHeader: boolean
-    showRowNum: boolean
-  }
-}
+import { useFileStore, type CSVFile } from './stores/fileStore'
+import OpenFileDialog from './components/dialogs/OpenFileDialog.vue'
+import FileTabBar from './components/tabs/FileTabBar.vue'
 
 interface DataChunk {
   fileId: string
@@ -28,24 +14,47 @@ interface DataChunk {
   totalRows: number
 }
 
-const currentFile = ref<CSVFile | null>(null)
-const tableData = ref<string[][]>([])
-const loading = ref(false)
+interface CSVConfig {
+  delimiter: number
+  encoding: string
+  hasHeader: boolean
+  showRowNum: boolean
+}
 
-// 打开 CSV 文件
-const handleOpenFile = async () => {
+const fileStore = useFileStore()
+const loading = ref(false)
+const showConfigDialog = ref(false)
+
+// 当前激活的文件
+const currentFile = computed(() => fileStore.activeFile?.file || null)
+const tableData = computed(() => fileStore.activeFile?.data || [])
+
+// 监听活动文件变化，加载数据
+watch(
+  () => fileStore.activeFileId,
+  async (newFileId) => {
+    if (newFileId && fileStore.activeFile) {
+      // 如果当前文件还没有数据，加载数据
+      if (fileStore.activeFile.data.length === 0) {
+        await loadData(newFileId, 0, Math.min(100, fileStore.activeFile.file.totalRows))
+      }
+    }
+  }
+)
+
+// 显示配置对话框
+const handleOpenFile = () => {
+  showConfigDialog.value = true
+}
+
+// 确认配置并打开文件
+const handleConfigConfirm = async (config: CSVConfig) => {
   loading.value = true
   try {
-    const config = {
-      delimiter: 44,  // 逗号 ',' 的 ASCII 码
-      encoding: 'UTF-8',
-      hasHeader: true,
-      showRowNum: true
-    }
-
     const file = await OpenCSVFile(config)
     if (file) {
-      currentFile.value = file
+      // 添加到 store
+      fileStore.addFile(file, [])
       // 加载前 100 行数据
       await loadData(file.id, 0, Math.min(100, file.totalRows))
       ElMessage.success(`已打开文件: ${file.fileName}`)
@@ -61,7 +70,7 @@ const handleOpenFile = async () => {
 const loadData = async (fileId: string, startRow: number, endRow: number) => {
   try {
     const chunk: DataChunk = await GetChunk(fileId, startRow, endRow)
-    tableData.value = chunk.data
+    fileStore.updateFileData(fileId, chunk.data)
   } catch (error) {
     ElMessage.error('加载数据失败: ' + error)
   }
@@ -73,15 +82,32 @@ const loadData = async (fileId: string, startRow: number, endRow: number) => {
     <!-- 顶部工具栏 -->
     <el-header class="header">
       <div class="toolbar">
-        <el-button type="primary" :icon="'FolderOpened'" @click="handleOpenFile" :loading="loading">
+        <el-button
+          type="primary"
+          :icon="'FolderOpened'"
+          @click="handleOpenFile"
+          :loading="loading"
+        >
           打开 CSV 文件
         </el-button>
+
         <div v-if="currentFile" class="file-info">
           <span class="file-name">{{ currentFile.fileName }}</span>
-          <span class="file-stats">总行数: {{ currentFile.totalRows }} | 列数: {{ currentFile.columnCount }}</span>
+          <span class="file-stats">
+            总行数: {{ currentFile.totalRows }} | 列数: {{ currentFile.columnCount }}
+          </span>
+        </div>
+
+        <div class="toolbar-right">
+          <el-tag v-if="fileStore.fileCount > 0" type="info">
+            已打开 {{ fileStore.fileCount }} 个文件
+          </el-tag>
         </div>
       </div>
     </el-header>
+
+    <!-- 标签页 -->
+    <FileTabBar />
 
     <!-- 主内容区 -->
     <el-main class="main-content">
@@ -98,8 +124,18 @@ const loadData = async (fileId: string, startRow: number, endRow: number) => {
           border
           stripe
           style="width: 100%"
-          height="calc(100vh - 180px)"
+          :height="fileStore.fileCount > 1 ? 'calc(100vh - 220px)' : 'calc(100vh - 180px)'"
         >
+          <!-- 行号列 -->
+          <el-table-column
+            v-if="currentFile.config.showRowNum"
+            type="index"
+            label="#"
+            width="60"
+            fixed
+          />
+
+          <!-- 数据列 -->
           <el-table-column
             v-for="(header, index) in currentFile.headers"
             :key="index"
@@ -121,8 +157,18 @@ const loadData = async (fileId: string, startRow: number, endRow: number) => {
         <span>{{ currentFile.isReadOnly ? '只读模式' : '编辑模式' }}</span>
         <span>编码: {{ currentFile.config.encoding }}</span>
         <span>分隔符: {{ String.fromCharCode(currentFile.config.delimiter) }}</span>
+        <span v-if="currentFile.isDirty" class="dirty-status">
+          <el-icon color="#f56c6c"><component :is="'Warning'" /></el-icon>
+          未保存
+        </span>
       </div>
     </el-footer>
+
+    <!-- 配置对话框 -->
+    <OpenFileDialog
+      v-model="showConfigDialog"
+      @confirm="handleConfigConfirm"
+    />
   </div>
 </template>
 
@@ -145,6 +191,11 @@ const loadData = async (fileId: string, startRow: number, endRow: number) => {
   display: flex;
   align-items: center;
   gap: 16px;
+  width: 100%;
+}
+
+.toolbar-right {
+  margin-left: auto;
 }
 
 .file-info {
@@ -197,5 +248,12 @@ const loadData = async (fileId: string, startRow: number, endRow: number) => {
   gap: 20px;
   font-size: 12px;
   color: #606266;
+}
+
+.dirty-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #f56c6c;
 }
 </style>
