@@ -57,6 +57,109 @@ const enableSort = ref(false)
 const enableFilter = ref(false)
 const LARGE_FILE_THRESHOLD = 50000 // 5万行以上为大文件
 
+// 区域选择状态
+interface SelectionState {
+  startRow: number
+  startCol: number
+  endRow: number
+  endCol: number
+}
+const selectionStart = ref<{ row: number; col: number } | null>(null)
+const selectionEnd = ref<{ row: number; col: number } | null>(null)
+const isSelecting = ref(false)
+
+// 鼠标按下：开始选择
+const handleCellMouseDown = (rowIndex: number, colIndex: number) => {
+  isSelecting.value = true
+  selectionStart.value = { row: rowIndex, col: colIndex }
+  selectionEnd.value = { row: rowIndex, col: colIndex }
+  
+  // 清除浏览器默认选区，防止冲突
+  window.getSelection()?.removeAllRanges()
+}
+
+// 鼠标进入：更新选择范围
+const handleCellMouseEnter = (rowIndex: number, colIndex: number) => {
+  if (isSelecting.value) {
+    selectionEnd.value = { row: rowIndex, col: colIndex }
+  }
+}
+
+// 鼠标松开：结束选择
+const handleGlobalMouseUp = () => {
+  isSelecting.value = false
+}
+
+// 计算当前选中区域的归一化坐标（处理反向选择）
+const getNormalizedSelection = () => {
+  if (!selectionStart.value || !selectionEnd.value) return null
+  
+  const minRow = Math.min(selectionStart.value.row, selectionEnd.value.row)
+  const maxRow = Math.max(selectionStart.value.row, selectionEnd.value.row)
+  const minCol = Math.min(selectionStart.value.col, selectionEnd.value.col)
+  const maxCol = Math.max(selectionStart.value.col, selectionEnd.value.col)
+  
+  return { minRow, maxRow, minCol, maxCol }
+}
+
+// 单元格样式类（用于区域高亮）
+const tableCellClassName = ({ rowIndex, columnIndex }: { rowIndex: number, columnIndex: number }) => {
+  // 注意：Element Plus 的 columnIndex 可能包含索引列等，这里我们需要对应数据的列索引
+  // 但是我们在 el-table-column 上绑定事件时用的是 v-for 的 index
+  // 实际上 Element Plus 的 cell-class-name 回调里的 columnIndex 是渲染的列索引，
+  // 如果有 fixed 列或 index 列，这个索引会偏移。
+  // 更可靠的方法是在 template 里通过 style 或 class 动态绑定，或者在这里仔细处理偏移。
+  // 鉴于我们会在 template 里直接绑定 class，这里主要用于处理非模板能覆盖的情况，
+  // 或者我们可以直接依赖 column-key，如果设置了的话。
+  
+  // 实际上，更简单的做法是在 el-table-column 的 template 内部 div 上加 class。
+  // 但为了背景色填满单元格，cell-class-name 是最好的。
+  
+  // 修正：我们将在 template 的 div 中控制高亮，或者通过这里判断。
+  // 由于 columnIndex 包含“行号列”，如果 showRowNum 为 true，数据列索引 = columnIndex - 1
+  let dataColIndex = columnIndex
+  if (currentFile.value?.config.showRowNum) {
+    dataColIndex = columnIndex - 1
+  }
+  
+  const sel = getNormalizedSelection()
+  if (sel && 
+      rowIndex >= sel.minRow && rowIndex <= sel.maxRow &&
+      dataColIndex >= sel.minCol && dataColIndex <= sel.maxCol) {
+    return 'selected-cell'
+  }
+  
+  return ''
+}
+
+// 复制选中区域
+const copySelection = async () => {
+  const sel = getNormalizedSelection()
+  if (!sel) return
+  
+  const data = sortedTableData.value
+  const rows: string[] = []
+  
+  for (let i = sel.minRow; i <= sel.maxRow; i++) {
+    const rowData = data[i]
+    if (!rowData) continue
+    
+    const rowCells: string[] = []
+    for (let j = sel.minCol; j <= sel.maxCol; j++) {
+      rowCells.push(rowData[j] || '')
+    }
+    rows.push(rowCells.join('\t'))
+  }
+  
+  const text = rows.join('\n')
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage.success(`已复制 ${rows.length} 行 x ${sel.maxCol - sel.minCol + 1} 列`)
+  } catch (err) {
+    ElMessage.error('复制失败')
+  }
+}
+
 // 是否为大文件
 const isLargeFile = computed(() => {
   return (currentFile.value?.totalRows || 0) > LARGE_FILE_THRESHOLD
@@ -359,11 +462,24 @@ const cancelEdit = () => {
   editValue.value = ''
 }
 
-// Ctrl+S 快捷键
+// Ctrl+S 快捷键 / Ctrl+C 复制
 const handleKeyDown = (e: KeyboardEvent) => {
+  // Ctrl+S 保存
   if (e.ctrlKey && e.key === 's') {
     e.preventDefault()
     handleSave()
+  }
+  // Ctrl+C 复制
+  if (e.ctrlKey && e.key === 'c') {
+    // 如果有选中区域，且当前不在编辑输入框中（避免干扰正常的文本复制）
+    if (selectionStart.value && selectionEnd.value) {
+      const activeElement = document.activeElement
+      if (activeElement && (activeElement.tagName === 'INPUT' || activeElement.tagName === 'TEXTAREA')) {
+        return
+      }
+      e.preventDefault()
+      copySelection()
+    }
   }
 }
 
@@ -379,11 +495,13 @@ const handleBeforeUnload = (e: BeforeUnloadEvent) => {
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
   window.addEventListener('beforeunload', handleBeforeUnload)
+  window.addEventListener('mouseup', handleGlobalMouseUp)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
   window.removeEventListener('beforeunload', handleBeforeUnload)
+  window.removeEventListener('mouseup', handleGlobalMouseUp)
 })
 </script>
 
@@ -509,6 +627,7 @@ onUnmounted(() => {
           :height="fileStore.fileCount > 1 ? 'calc(100vh - 270px)' : 'calc(100vh - 230px)'"
           @sort-change="handleSortChange"
           @filter-change="handleFilterChange"
+          :cell-class-name="tableCellClassName"
         >
           <!-- 行号列 -->
           <el-table-column
@@ -532,26 +651,32 @@ onUnmounted(() => {
             :filter-multiple="true"
           >
             <template #default="{ row, $index }">
-              <div
-                v-if="!currentFile.isReadOnly"
-                class="editable-cell"
-                @dblclick="startEdit($index, index)"
+              <div 
+                class="cell-wrapper"
+                @mousedown="handleCellMouseDown($index, index)"
+                @mouseenter="handleCellMouseEnter($index, index)"
               >
-                <el-input
-                  v-if="editingCell.row === $index && editingCell.col === index"
-                  v-model="editValue"
-                  size="small"
-                  @blur="finishEdit($index, index)"
-                  @keyup.enter="finishEdit($index, index)"
-                  @keyup.esc="cancelEdit"
-                  ref="editInput"
-                  autofocus
-                />
-                <span v-else class="cell-content">
-                  {{ row[index] }}
-                </span>
+                <div
+                  v-if="!currentFile.isReadOnly"
+                  class="editable-cell"
+                  @dblclick="startEdit($index, index)"
+                >
+                  <el-input
+                    v-if="editingCell.row === $index && editingCell.col === index"
+                    v-model="editValue"
+                    size="small"
+                    @blur="finishEdit($index, index)"
+                    @keyup.enter="finishEdit($index, index)"
+                    @keyup.esc="cancelEdit"
+                    ref="editInput"
+                    autofocus
+                  />
+                  <span v-else class="cell-content">
+                    {{ row[index] }}
+                  </span>
+                </div>
+                <span v-else class="cell-content">{{ row[index] }}</span>
               </div>
-              <span v-else>{{ row[index] }}</span>
             </template>
           </el-table-column>
         </el-table>
@@ -709,5 +834,26 @@ onUnmounted(() => {
 
 :deep(.el-input__wrapper) {
   box-shadow: 0 0 0 1px #409eff inset;
+}
+
+/* 区域选择样式 */
+.cell-wrapper {
+  height: 100%;
+  width: 100%;
+  /* 确保占据整个单元格空间，以便响应鼠标事件 */
+  min-height: 23px; 
+}
+
+/* 选中单元格高亮 */
+:deep(.el-table .selected-cell) {
+  background-color: #e6f7ff !important;
+}
+
+/* 修复：确保单元格内容也是 block 且填充，否则鼠标事件有空隙 */
+.cell-content {
+  display: block;
+  padding: 4px 8px;
+  height: 100%;
+  user-select: none; /* 防止原生文本选择干扰拖拽 */
 }
 </style>
