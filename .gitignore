@@ -1,0 +1,43 @@
+# Wails build output
+build/bin
+build/windows
+build/darwin
+build/linux
+
+# Frontend
+node_modules
+frontend/dist
+frontend/wailsjs
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+go.work
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Environment
+.env
+.env.local

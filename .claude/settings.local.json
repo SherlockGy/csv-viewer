@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wails version:*)",
+      "Bash(wails --help:*)",
+      "Bash(wails init --help:*)",
+      "Bash(wails init:*)",
+      "Bash(export GOPROXY=https://proxy.golang.org,direct)",
+      "Bash(go build:*)",
+      "Bash(npm install:*)",
+      "Bash(git init:*)",
+      "Bash(git add:*)"
+    ]
+  }
+}

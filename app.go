@@ -1,0 +1,108 @@
+package main
+
+import (
+	"context"
+	"csv-viewer/backend/models"
+	"csv-viewer/backend/services"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+// App struct
+type App struct {
+	ctx             context.Context
+	encodingService *services.EncodingService
+	csvService      *services.CSVService
+	fileManager     *services.FileManager
+}
+
+// NewApp creates a new App application struct
+func NewApp() *App {
+	encodingService := services.NewEncodingService()
+	csvService := services.NewCSVService(encodingService)
+	fileManager := services.NewFileManager(csvService)
+
+	return &App{
+		encodingService: encodingService,
+		csvService:      csvService,
+		fileManager:     fileManager,
+	}
+}
+
+// startup is called when the app starts. The context is saved
+// so we can call the runtime methods
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+}
+
+// shutdown is called at application termination
+func (a *App) shutdown(ctx context.Context) {
+	// Close all open files
+	a.fileManager.CloseAllFiles()
+}
+
+// OpenCSVFile 打开 CSV 文件（通过对话框选择）
+func (a *App) OpenCSVFile(config models.CSVConfig) (*models.CSVFile, error) {
+	// 打开文件选择对话框
+	filePath, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "选择 CSV 文件",
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "CSV Files (*.csv)",
+				Pattern:     "*.csv",
+			},
+			{
+				DisplayName: "All Files (*.*)",
+				Pattern:     "*.*",
+			},
+		},
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	if filePath == "" {
+		return nil, nil // 用户取消
+	}
+
+	// 打开文件
+	csvFile, err := a.csvService.OpenFile(filePath, config)
+	if err != nil {
+		return nil, err
+	}
+
+	// 添加到文件管理器
+	err = a.fileManager.AddFile(csvFile)
+	if err != nil {
+		a.csvService.CloseFile(csvFile.ID)
+		return nil, err
+	}
+
+	return csvFile, nil
+}
+
+// GetChunk 获取数据块（用于虚拟滚动）
+func (a *App) GetChunk(fileID string, startRow, endRow int) (*models.DataChunk, error) {
+	return a.csvService.GetChunk(fileID, startRow, endRow)
+}
+
+// GetAllFiles 获取所有打开的文件元数据
+func (a *App) GetAllFiles() []models.FileMetadata {
+	return a.fileManager.GetAllFileMetadata()
+}
+
+// CloseFile 关闭文件
+func (a *App) CloseFile(fileID string) error {
+	return a.fileManager.RemoveFile(fileID)
+}
+
+// SetReadOnly 设置文件的只读/编辑模式
+func (a *App) SetReadOnly(fileID string, readOnly bool) error {
+	return a.fileManager.SetReadOnly(fileID, readOnly)
+}
+
+// GetSupportedEncodings 获取支持的编码列表
+func (a *App) GetSupportedEncodings() []string {
+	return a.encodingService.GetSupportedEncodings()
+}
