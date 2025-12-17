@@ -1,19 +1,43 @@
-# README
+# CSV Viewer
 
-## About
+<img src="logo.png" width="128" alt="CSV Viewer">
 
-This is the official Wails Vue-TS template.
+CSV 文件查看编辑工具，基于 Wails + Vue 3 构建。
 
-You can configure the project by editing `wails.json`. More information about the project settings can be found
-here: https://wails.io/docs/reference/project-config
+## 功能
 
-## Live Development
+- 多文件标签页
+- 编码自动检测（UTF-8/GBK）
+- 分隔符自动检测
+- 编辑模式 + Ctrl+S 保存
+- 列排序、列过滤
+- 首行标题切换
 
-To run in live development mode, run `wails dev` in the project directory. This will run a Vite development
-server that will provide very fast hot reload of your frontend changes. If you want to develop in a browser
-and have access to your Go methods, there is also a dev server that runs on http://localhost:34115. Connect
-to this in your browser, and you can call your Go code from devtools.
+## 构建
 
-## Building
+```bash
+# 安装 Wails
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
-To build a redistributable, production mode package, use `wails build`.
+# 开发
+wails dev
+
+# 构建
+wails build
+# 或
+build.bat
+```
+
+## 使用
+
+1. 打开文件：点击「打开 CSV 文件」
+2. 编辑：点击「切换编辑」→ 双击单元格 → Ctrl+S 保存
+3. 排序/过滤：开启对应开关后点击表头
+
+## 快捷键
+
+| 快捷键 | 功能 |
+|--------|------|
+| Ctrl+S | 保存 |
+| Enter | 确认编辑 |
+| Esc | 取消编辑 |
