@@ -1,86 +1,80 @@
 @echo off
-chcp 65001 >nul
 setlocal enabledelayedexpansion
 
 echo ========================================
-echo   CSV Viewer 构建脚本
+echo   CSV Viewer Build Script
 echo ========================================
 echo.
 
-:: 检查 Wails 是否安装
+:: Check Wails
 where wails >nul 2>nul
 if %errorlevel% neq 0 (
-    echo [错误] 未找到 Wails CLI
-    echo 请先安装: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+    echo [ERROR] Wails CLI not found
+    echo Install: go install github.com/wailsapp/wails/v2/cmd/wails@latest
     pause
     exit /b 1
 )
 
-:: 检查 Go 是否安装
+:: Check Go
 where go >nul 2>nul
 if %errorlevel% neq 0 (
-    echo [错误] 未找到 Go
-    echo 请先安装 Go 1.21+
+    echo [ERROR] Go not found
     pause
     exit /b 1
 )
 
-:: 检查 Node.js 是否安装
+:: Check Node.js
 where node >nul 2>nul
 if %errorlevel% neq 0 (
-    echo [错误] 未找到 Node.js
-    echo 请先安装 Node.js 18+
+    echo [ERROR] Node.js not found
     pause
     exit /b 1
 )
 
-:: 显示版本信息
-echo [信息] 环境检查通过
-for /f "tokens=*" %%i in ('go version') do echo   Go: %%i
-for /f "tokens=*" %%i in ('node --version') do echo   Node.js: %%i
-for /f "tokens=*" %%i in ('wails version') do echo   Wails: %%i
+echo [INFO] Environment OK
 echo.
 
-:: 更新应用图标
-echo [1/4] 更新应用图标...
+:: Update app icon
+echo [1/4] Updating app icon...
 copy /Y logo.png build\appicon.png >nul
-echo   完成
+wails generate icons >nul 2>nul
+copy /Y logo.ico build\windows\icon.ico >nul
+echo   Done
 echo.
 
-:: 安装前端依赖
-echo [2/4] 安装前端依赖...
+:: Install frontend dependencies
+echo [2/4] Installing frontend dependencies...
 cd frontend
 call npm install --silent
 if %errorlevel% neq 0 (
-    echo [错误] 前端依赖安装失败
+    echo [ERROR] npm install failed
     cd ..
     pause
     exit /b 1
 )
 cd ..
-echo   完成
+echo   Done
 echo.
 
-:: 构建应用
-echo [3/4] 构建应用...
+:: Build
+echo [3/4] Building...
 wails build
 if %errorlevel% neq 0 (
-    echo [错误] 构建失败
+    echo [ERROR] Build failed
     pause
     exit /b 1
 )
-echo   完成
+echo   Done
 echo.
 
-:: 显示构建结果
-echo [4/4] 构建完成!
+:: Result
+echo [4/4] Build complete!
 echo.
-echo 输出目录: build\bin\
-echo.
+echo Output: build\bin\
 dir /b build\bin\*.exe 2>nul
 echo.
 echo ========================================
-echo   构建成功!
+echo   Success!
 echo ========================================
 
 pause
