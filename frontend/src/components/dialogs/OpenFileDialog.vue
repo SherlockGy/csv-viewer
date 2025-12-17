@@ -24,6 +24,8 @@ const dialogVisible = computed({
 })
 
 // 配置选项
+const autoDetectDelimiter = ref<boolean>(true)
+const autoDetectEncoding = ref<boolean>(true)
 const selectedDelimiter = ref<string>('comma')
 const selectedEncoding = ref<string>('UTF-8')
 const hasHeader = ref<boolean>(true)
@@ -47,10 +49,11 @@ const encodingOptions = [
 
 // 确认打开
 const handleConfirm = () => {
-  const delimiterOption = delimiterOptions.find(d => d.value === selectedDelimiter.value)
   const config: CSVConfig = {
-    delimiter: delimiterOption?.code || 44,
-    encoding: selectedEncoding.value,
+    delimiter: autoDetectDelimiter.value
+      ? 0  // 0 表示自动检测
+      : (delimiterOptions.find(d => d.value === selectedDelimiter.value)?.code || 44),
+    encoding: autoDetectEncoding.value ? 'auto' : selectedEncoding.value,
     hasHeader: hasHeader.value,
     showRowNum: showRowNum.value,
   }
@@ -61,6 +64,8 @@ const handleConfirm = () => {
 
 // 重置为默认值
 const handleReset = () => {
+  autoDetectDelimiter.value = true
+  autoDetectEncoding.value = true
   selectedDelimiter.value = 'comma'
   selectedEncoding.value = 'UTF-8'
   hasHeader.value = true
@@ -78,28 +83,43 @@ const handleReset = () => {
     <el-form label-width="100px">
       <!-- 分隔符选择 -->
       <el-form-item label="分隔符">
-        <el-radio-group v-model="selectedDelimiter">
-          <el-radio
-            v-for="option in delimiterOptions"
-            :key="option.value"
-            :label="option.value"
-            border
-          >
-            {{ option.label }}
-          </el-radio>
-        </el-radio-group>
+        <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+          <el-checkbox v-model="autoDetectDelimiter">
+            自动检测分隔符（推荐）
+          </el-checkbox>
+          <el-radio-group v-model="selectedDelimiter" :disabled="autoDetectDelimiter">
+            <el-radio
+              v-for="option in delimiterOptions"
+              :key="option.value"
+              :label="option.value"
+              border
+            >
+              {{ option.label }}
+            </el-radio>
+          </el-radio-group>
+        </div>
       </el-form-item>
 
       <!-- 编码选择 -->
       <el-form-item label="文件编码">
-        <el-select v-model="selectedEncoding" placeholder="请选择编码">
-          <el-option
-            v-for="option in encodingOptions"
-            :key="option.value"
-            :label="option.label"
-            :value="option.value"
-          />
-        </el-select>
+        <div style="display: flex; flex-direction: column; gap: 8px; width: 100%;">
+          <el-checkbox v-model="autoDetectEncoding">
+            自动检测编码（推荐）
+          </el-checkbox>
+          <el-select
+            v-model="selectedEncoding"
+            :disabled="autoDetectEncoding"
+            placeholder="请选择编码"
+            style="width: 200px;"
+          >
+            <el-option
+              v-for="option in encodingOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+        </div>
       </el-form-item>
 
       <!-- 标题行选项 -->
@@ -116,16 +136,20 @@ const handleReset = () => {
 
       <!-- 说明 -->
       <el-alert
-        title="提示"
         type="info"
         :closable="false"
         show-icon
         style="margin-top: 12px;"
       >
         <template #default>
-          <p style="margin: 0; font-size: 12px;">
-            打开文件后会自动检测最佳配置，您也可以在此手动设置。
-          </p>
+          <div style="font-size: 12px; line-height: 1.6;">
+            <p style="margin: 0 0 4px 0; font-weight: 600;">配置说明：</p>
+            <p style="margin: 0;">
+              • 勾选"自动检测"：程序会分析文件内容自动判断<br>
+              • 取消勾选：使用您手动选择的配置<br>
+              • 首次打开建议使用自动检测，如显示异常可重新配置
+            </p>
+          </div>
         </template>
       </el-alert>
     </el-form>

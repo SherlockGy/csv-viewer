@@ -66,6 +66,11 @@ func (s *CSVService) OpenFile(filePath string, config models.CSVConfig) (*models
 		return nil, fmt.Errorf("encoding conversion failed: %w", err)
 	}
 
+	// 如果分隔符为 0，自动检测分隔符
+	if config.Delimiter == 0 {
+		config.Delimiter = s.DetectDelimiter(utf8Data)
+	}
+
 	// 解析 CSV
 	records, err := s.parseCSV(utf8Data, config.Delimiter)
 	if err != nil {
