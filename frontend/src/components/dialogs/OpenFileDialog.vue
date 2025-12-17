@@ -28,8 +28,6 @@ const autoDetectDelimiter = ref<boolean>(true)
 const autoDetectEncoding = ref<boolean>(true)
 const selectedDelimiter = ref<string>('comma')
 const selectedEncoding = ref<string>('UTF-8')
-const hasHeader = ref<boolean>(true)
-const showRowNum = ref<boolean>(true)
 
 // 分隔符选项
 const delimiterOptions = [
@@ -54,8 +52,8 @@ const handleConfirm = () => {
       ? 0  // 0 表示自动检测
       : (delimiterOptions.find(d => d.value === selectedDelimiter.value)?.code || 44),
     encoding: autoDetectEncoding.value ? 'auto' : selectedEncoding.value,
-    hasHeader: hasHeader.value,
-    showRowNum: showRowNum.value,
+    hasHeader: false,  // 默认无标题行，后续可配置
+    showRowNum: true,  // 总是显示行号
   }
 
   emit('confirm', config)
@@ -68,8 +66,6 @@ const handleReset = () => {
   autoDetectEncoding.value = true
   selectedDelimiter.value = 'comma'
   selectedEncoding.value = 'UTF-8'
-  hasHeader.value = true
-  showRowNum.value = true
 }
 </script>
 
@@ -83,20 +79,23 @@ const handleReset = () => {
     <el-form label-width="100px">
       <!-- 分隔符选择 -->
       <el-form-item label="分隔符">
-        <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+        <div style="display: flex; flex-direction: column; gap: 8px; width: 100%;">
           <el-checkbox v-model="autoDetectDelimiter">
             自动检测分隔符（推荐）
           </el-checkbox>
-          <el-radio-group v-model="selectedDelimiter" :disabled="autoDetectDelimiter">
-            <el-radio
+          <el-select
+            v-model="selectedDelimiter"
+            :disabled="autoDetectDelimiter"
+            placeholder="请选择分隔符"
+            style="width: 200px;"
+          >
+            <el-option
               v-for="option in delimiterOptions"
               :key="option.value"
-              :label="option.value"
-              border
-            >
-              {{ option.label }}
-            </el-radio>
-          </el-radio-group>
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
         </div>
       </el-form-item>
 
@@ -122,36 +121,6 @@ const handleReset = () => {
         </div>
       </el-form-item>
 
-      <!-- 标题行选项 -->
-      <el-form-item label="文件选项">
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-          <el-checkbox v-model="hasHeader">
-            第一行为标题行（固定不滚动）
-          </el-checkbox>
-          <el-checkbox v-model="showRowNum">
-            显示行号
-          </el-checkbox>
-        </div>
-      </el-form-item>
-
-      <!-- 说明 -->
-      <el-alert
-        type="info"
-        :closable="false"
-        show-icon
-        style="margin-top: 12px;"
-      >
-        <template #default>
-          <div style="font-size: 12px; line-height: 1.6;">
-            <p style="margin: 0 0 4px 0; font-weight: 600;">配置说明：</p>
-            <p style="margin: 0;">
-              • 勾选"自动检测"：程序会分析文件内容自动判断<br>
-              • 取消勾选：使用您手动选择的配置<br>
-              • 首次打开建议使用自动检测，如显示异常可重新配置
-            </p>
-          </div>
-        </template>
-      </el-alert>
     </el-form>
 
     <template #footer>
@@ -168,14 +137,3 @@ const handleReset = () => {
   </el-dialog>
 </template>
 
-<style scoped>
-:deep(.el-radio-group) {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-:deep(.el-radio.is-bordered) {
-  margin-right: 0;
-}
-</style>

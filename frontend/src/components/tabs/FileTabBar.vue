@@ -73,7 +73,7 @@ const handleTabRemove = async (fileId: string) => {
       >
         <template #label>
           <div class="tab-label">
-            <span>{{ tab.name }}</span>
+            <span :class="{ 'dirty-text': tab.isDirty }">{{ tab.name }}</span>
             <el-icon v-if="tab.isDirty" class="dirty-indicator" color="#f56c6c">
               <component :is="'CircleFilled'" />
             </el-icon>
@@ -93,11 +93,26 @@ const handleTabRemove = async (fileId: string) => {
 .tab-label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+}
+
+.dirty-text {
+  font-weight: 600;
+  color: #f56c6c;
 }
 
 .dirty-indicator {
-  font-size: 8px;
+  font-size: 10px;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 
 :deep(.el-tabs__header) {

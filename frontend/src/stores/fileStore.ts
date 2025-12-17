@@ -100,6 +100,21 @@ export const useFileStore = defineStore('files', () => {
     }
   }
 
+  const updateFileHeaders = (fileId: string, headers: string[]) => {
+    const fileData = openFiles.value.find(f => f.file.id === fileId)
+    if (fileData) {
+      fileData.file.headers = headers
+      fileData.file.columnCount = headers.length
+    }
+  }
+
+  const setHasHeader = (fileId: string, hasHeader: boolean) => {
+    const fileData = openFiles.value.find(f => f.file.id === fileId)
+    if (fileData) {
+      fileData.file.config.hasHeader = hasHeader
+    }
+  }
+
   const clearAll = () => {
     openFiles.value = []
     activeFileId.value = null
@@ -120,6 +135,8 @@ export const useFileStore = defineStore('files', () => {
     setActiveFile,
     setDirty,
     setReadOnly,
+    updateFileHeaders,
+    setHasHeader,
     clearAll,
   }
 })

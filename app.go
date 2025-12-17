@@ -4,6 +4,8 @@ import (
 	"context"
 	"csv-viewer/backend/models"
 	"csv-viewer/backend/services"
+	"fmt"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -16,6 +18,7 @@ type App struct {
 	fileManager     *services.FileManager
 	filterService   *services.FilterService
 	sortService     *services.SortService
+	saveService     *services.SaveService
 }
 
 // NewApp creates a new App application struct
@@ -25,6 +28,7 @@ func NewApp() *App {
 	fileManager := services.NewFileManager(csvService)
 	filterService := services.NewFilterService(csvService)
 	sortService := services.NewSortService(csvService)
+	saveService := services.NewSaveService(encodingService)
 
 	return &App{
 		encodingService: encodingService,
@@ -32,6 +36,7 @@ func NewApp() *App {
 		fileManager:     fileManager,
 		filterService:   filterService,
 		sortService:     sortService,
+		saveService:     saveService,
 	}
 }
 
@@ -126,4 +131,46 @@ func (a *App) GetUniqueValues(fileID string, columnIndex int) ([]string, error) 
 // SortData 对数据进行排序
 func (a *App) SortData(fileID string, sorts []models.SortCriteria) (*models.SortResult, error) {
 	return a.sortService.Sort(fileID, sorts)
+}
+
+// SaveCSVFile 保存 CSV 文件
+func (a *App) SaveCSVFile(fileID string, data [][]string) error {
+	// 获取文件信息
+	file, err := a.fileManager.GetFile(fileID)
+	if err != nil {
+		return err
+	}
+
+	// 检查是否只读模式
+	if file.IsReadOnly {
+		return fmt.Errorf("cannot save file in read-only mode")
+	}
+
+	// 保存文件
+	err = a.saveService.SaveFile(fileID, file.FilePath, data, file.Config)
+	if err != nil {
+		return err
+	}
+
+	// 更新文件状态
+	file.IsDirty = false
+	file.ModifiedAt = time.Now()
+
+	return nil
+}
+
+// ToggleEditMode 切换编辑/只读模式
+func (a *App) ToggleEditMode(fileID string) (bool, error) {
+	file, err := a.fileManager.GetFile(fileID)
+	if err != nil {
+		return false, err
+	}
+
+	newMode := !file.IsReadOnly
+	err = a.fileManager.SetReadOnly(fileID, newMode)
+	if err != nil {
+		return false, err
+	}
+
+	return newMode, nil
 }
