@@ -624,7 +624,7 @@ onUnmounted(() => {
           border
           stripe
           style="width: 100%"
-          :height="fileStore.fileCount > 1 ? 'calc(100vh - 270px)' : 'calc(100vh - 230px)'"
+          :height="'calc(100vh - 270px)'"
           @sort-change="handleSortChange"
           @filter-change="handleFilterChange"
           :cell-class-name="tableCellClassName"
