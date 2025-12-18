@@ -165,6 +165,32 @@ const isLargeFile = computed(() => {
   return (currentFile.value?.totalRows || 0) > LARGE_FILE_THRESHOLD
 })
 
+// 是否允许编辑
+const canEdit = computed(() => {
+  if (!currentFile.value || !fileStore.activeFile) return false
+  // 大文件不允许编辑
+  if (currentFile.value.totalRows > LARGE_FILE_THRESHOLD) return false
+  // 过滤模式下不允许编辑
+  if (enableFilter.value) return false
+  // 排序模式下不允许编辑
+  if (enableSort.value) return false
+  // 数据未完整加载时不允许编辑
+  if (!fileStore.activeFile.isFullyLoaded) return false
+  return true
+})
+
+// 不可编辑的原因
+const editDisabledReason = computed(() => {
+  if (!currentFile.value) return ''
+  if (currentFile.value.totalRows > LARGE_FILE_THRESHOLD) {
+    return `大文件（${currentFile.value.totalRows} 行）不支持编辑`
+  }
+  if (enableFilter.value) return '过滤模式下禁止编辑，请先关闭过滤'
+  if (enableSort.value) return '排序模式下禁止编辑，请先关闭排序'
+  if (!fileStore.activeFile?.isFullyLoaded) return '数据加载中...'
+  return ''
+})
+
 // 大文件警告逻辑
 const showLargeFileWarning = (featureName: string): Promise<boolean> => {
   return ElMessageBox.confirm(
@@ -308,7 +334,16 @@ watch(
     if (newFileId && fileStore.activeFile) {
       // 如果当前文件还没有数据，加载数据
       if (fileStore.activeFile.data.length === 0) {
-        await loadData(newFileId, 0, Math.min(100, fileStore.activeFile.file.totalRows))
+        const totalRows = fileStore.activeFile.file.totalRows
+        // 小文件：加载全部数据以支持编辑
+        if (totalRows <= LARGE_FILE_THRESHOLD) {
+          await loadData(newFileId, 0, totalRows)
+          fileStore.setFullyLoaded(newFileId, true)
+        } else {
+          // 大文件：只加载前 100 行预览
+          await loadData(newFileId, 0, Math.min(100, totalRows))
+          fileStore.setFullyLoaded(newFileId, false)
+        }
       }
     }
   }
@@ -327,8 +362,16 @@ const handleConfigConfirm = async (config: CSVConfig) => {
     if (file) {
       // 添加到 store
       fileStore.addFile(file, [])
-      // 加载前 100 行数据
-      await loadData(file.id, 0, Math.min(100, file.totalRows))
+      // 根据文件大小决定加载策略
+      if (file.totalRows <= LARGE_FILE_THRESHOLD) {
+        // 小文件：加载全部数据以支持编辑
+        await loadData(file.id, 0, file.totalRows)
+        fileStore.setFullyLoaded(file.id, true)
+      } else {
+        // 大文件：只加载前 100 行预览
+        await loadData(file.id, 0, Math.min(100, file.totalRows))
+        fileStore.setFullyLoaded(file.id, false)
+      }
       ElMessage.success(`已打开文件: ${file.fileName}`)
     }
   } catch (error) {
@@ -351,6 +394,12 @@ const loadData = async (fileId: string, startRow: number, endRow: number) => {
 // 切换编辑模式
 const handleToggleEditMode = async () => {
   if (!currentFile.value) return
+
+  // 如果试图进入编辑模式但不满足条件，阻止切换
+  if (currentFile.value.isReadOnly && !canEdit.value) {
+    ElMessage.warning(editDisabledReason.value)
+    return
+  }
 
   try {
     const newReadOnlyMode = await ToggleEditMode(currentFile.value.id)
@@ -404,6 +453,12 @@ const handleSave = async () => {
     return
   }
 
+  // 安全检查：确保数据完整加载
+  if (!fileStore.activeFile.isFullyLoaded) {
+    ElMessage.error('数据不完整，无法保存')
+    return
+  }
+
   // 如果正在编辑单元格，先完成编辑
   if (editingCell.value.row !== -1 && editingCell.value.col !== -1) {
     finishEdit(editingCell.value.row, editingCell.value.col)
@@ -428,6 +483,12 @@ const handleSave = async () => {
 
 // 开始编辑单元格
 const startEdit = (rowIndex: number, colIndex: number) => {
+  // 检查是否允许编辑
+  if (!canEdit.value) {
+    ElMessage.warning(editDisabledReason.value)
+    return
+  }
+
   if (!currentFile.value || currentFile.value.isReadOnly) return
 
   const fileData = fileStore.activeFile
@@ -527,6 +588,8 @@ onUnmounted(() => {
           :type="currentFile.isReadOnly ? 'warning' : 'default'"
           :icon="currentFile.isReadOnly ? 'Edit' : 'View'"
           @click="handleToggleEditMode"
+          :disabled="!canEdit && currentFile.isReadOnly"
+          :title="!canEdit ? editDisabledReason : ''"
         >
           {{ currentFile.isReadOnly ? '切换编辑' : '切换只读' }}
         </el-button>
@@ -651,13 +714,13 @@ onUnmounted(() => {
             :filter-multiple="true"
           >
             <template #default="{ row, $index }">
-              <div 
+              <div
                 class="cell-wrapper"
                 @mousedown="handleCellMouseDown($index, index)"
                 @mouseenter="handleCellMouseEnter($index, index)"
               >
                 <div
-                  v-if="!currentFile.isReadOnly"
+                  v-if="!currentFile.isReadOnly && canEdit"
                   class="editable-cell"
                   @dblclick="startEdit($index, index)"
                 >
@@ -687,6 +750,12 @@ onUnmounted(() => {
     <el-footer v-if="currentFile" height="40px" class="footer">
       <div class="status-bar">
         <span>{{ currentFile.isReadOnly ? '只读模式' : '编辑模式' }}</span>
+        <el-tag v-if="isLargeFile" size="small" type="warning">
+          大文件（仅预览）
+        </el-tag>
+        <el-tag v-else-if="enableSort || enableFilter" size="small" type="info">
+          {{ editDisabledReason }}
+        </el-tag>
         <span>编码: {{ currentFile.config.encoding }}</span>
         <span>分隔符: {{ String.fromCharCode(currentFile.config.delimiter) }}</span>
         <span v-if="filterState.size > 0" class="filter-status">

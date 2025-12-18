@@ -21,6 +21,7 @@ export interface CSVFile {
 export interface FileData {
   file: CSVFile
   data: string[][]  // 当前加载的数据
+  isFullyLoaded: boolean  // 数据是否已完整加载
 }
 
 export const useFileStore = defineStore('files', () => {
@@ -50,7 +51,7 @@ export const useFileStore = defineStore('files', () => {
       return
     }
 
-    openFiles.value.push({ file, data })
+    openFiles.value.push({ file, data, isFullyLoaded: false })
     activeFileId.value = file.id
   }
 
@@ -115,6 +116,13 @@ export const useFileStore = defineStore('files', () => {
     }
   }
 
+  const setFullyLoaded = (fileId: string, loaded: boolean) => {
+    const fileData = openFiles.value.find(f => f.file.id === fileId)
+    if (fileData) {
+      fileData.isFullyLoaded = loaded
+    }
+  }
+
   const clearAll = () => {
     openFiles.value = []
     activeFileId.value = null
@@ -137,6 +145,7 @@ export const useFileStore = defineStore('files', () => {
     setReadOnly,
     updateFileHeaders,
     setHasHeader,
+    setFullyLoaded,
     clearAll,
   }
 })
