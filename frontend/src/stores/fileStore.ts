@@ -22,6 +22,7 @@ export interface FileData {
   file: CSVFile
   data: string[][]  // 当前加载的数据
   isFullyLoaded: boolean  // 数据是否已完整加载
+  scrollTop: number  // 表格滚动位置
 }
 
 export const useFileStore = defineStore('files', () => {
@@ -51,7 +52,7 @@ export const useFileStore = defineStore('files', () => {
       return
     }
 
-    openFiles.value.push({ file, data, isFullyLoaded: false })
+    openFiles.value.push({ file, data, isFullyLoaded: false, scrollTop: 0 })
     activeFileId.value = file.id
   }
 
@@ -123,6 +124,18 @@ export const useFileStore = defineStore('files', () => {
     }
   }
 
+  const setScrollPosition = (fileId: string, top: number) => {
+    const fileData = openFiles.value.find(f => f.file.id === fileId)
+    if (fileData) {
+      fileData.scrollTop = top
+    }
+  }
+
+  const getScrollPosition = (fileId: string): number => {
+    const fileData = openFiles.value.find(f => f.file.id === fileId)
+    return fileData?.scrollTop ?? 0
+  }
+
   const clearAll = () => {
     openFiles.value = []
     activeFileId.value = null
@@ -146,6 +159,8 @@ export const useFileStore = defineStore('files', () => {
     updateFileHeaders,
     setHasHeader,
     setFullyLoaded,
+    setScrollPosition,
+    getScrollPosition,
     clearAll,
   }
 })

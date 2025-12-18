@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { OpenCSVFile, GetChunk, ToggleEditMode, SaveCSVFile } from '../wailsjs/go/main/App'
 import { useFileStore, type CSVFile } from './stores/fileStore'
@@ -24,6 +24,7 @@ interface CSVConfig {
 const fileStore = useFileStore()
 const loading = ref(false)
 const showConfigDialog = ref(false)
+const tableRef = ref()
 
 // 编辑单元格状态
 const editingCell = ref<{ row: number; col: number }>({ row: -1, col: -1 })
@@ -324,7 +325,15 @@ const handleSortChange = ({ prop, order }: { prop: string; order: 'ascending' | 
 // 监听活动文件变化，加载数据
 watch(
   () => fileStore.activeFileId,
-  async (newFileId) => {
+  async (newFileId, oldFileId) => {
+    // 保存旧文件的滚动位置
+    if (oldFileId && tableRef.value) {
+      const scrollWrapper = tableRef.value.scrollBarRef?.wrapRef
+      if (scrollWrapper) {
+        fileStore.setScrollPosition(oldFileId, scrollWrapper.scrollTop)
+      }
+    }
+
     // 切换文件时重置排序、过滤和开关状态
     sortState.value = { prop: null, order: null }
     filterState.value = new Map()
@@ -345,6 +354,14 @@ watch(
           fileStore.setFullyLoaded(newFileId, false)
         }
       }
+
+      // 恢复新文件的滚动位置
+      nextTick(() => {
+        if (tableRef.value?.setScrollTop) {
+          const savedPosition = fileStore.getScrollPosition(newFileId)
+          tableRef.value.setScrollTop(savedPosition)
+        }
+      })
     }
   }
 )
@@ -683,6 +700,7 @@ onUnmounted(() => {
 
         <!-- 表格 -->
         <el-table
+          ref="tableRef"
           :data="sortedTableData"
           border
           stripe
