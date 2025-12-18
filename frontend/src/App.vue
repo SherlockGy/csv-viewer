@@ -699,6 +699,16 @@ onUnmounted(() => {
           </template>
         </div>
 
+        <!-- 大文件预览提示 -->
+        <el-alert
+          v-if="isLargeFile && currentFile"
+          class="preview-notice"
+          :title="`仅预览前 ${PREVIEW_ROW_COUNT} 行，共 ${currentFile.totalRows.toLocaleString()} 行`"
+          type="warning"
+          :closable="false"
+          show-icon
+        />
+
         <!-- 表格 -->
         <el-table
           ref="tableRef"
@@ -706,7 +716,7 @@ onUnmounted(() => {
           border
           stripe
           style="width: 100%"
-          :height="'calc(100vh - 270px)'"
+          :height="isLargeFile ? 'calc(100vh - 320px)' : 'calc(100vh - 270px)'"
           @sort-change="handleSortChange"
           @filter-change="handleFilterChange"
           :cell-class-name="tableCellClassName"
@@ -762,16 +772,6 @@ onUnmounted(() => {
             </template>
           </el-table-column>
         </el-table>
-
-        <!-- 大文件预览提示 -->
-        <div v-if="isLargeFile && currentFile" class="preview-notice">
-          <el-alert
-            :title="`仅预览前 ${PREVIEW_ROW_COUNT} 行，共 ${currentFile.totalRows.toLocaleString()} 行`"
-            type="warning"
-            :closable="false"
-            show-icon
-          />
-        </div>
       </div>
     </el-main>
 
@@ -880,7 +880,7 @@ onUnmounted(() => {
 }
 
 .preview-notice {
-  margin-top: 12px;
+  margin-bottom: 12px;
 }
 
 .config-label {
