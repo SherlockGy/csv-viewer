@@ -57,6 +57,7 @@ const filterState = ref<Map<number, Set<string>>>(new Map())
 const enableSort = ref(false)
 const enableFilter = ref(false)
 const LARGE_FILE_THRESHOLD = 50000 // 5万行以上为大文件
+const PREVIEW_ROW_COUNT = 500 // 大文件预览行数
 
 // 区域选择状态
 interface SelectionState {
@@ -349,8 +350,8 @@ watch(
           await loadData(newFileId, 0, totalRows)
           fileStore.setFullyLoaded(newFileId, true)
         } else {
-          // 大文件：只加载前 100 行预览
-          await loadData(newFileId, 0, Math.min(100, totalRows))
+          // 大文件：只加载部分行预览
+          await loadData(newFileId, 0, Math.min(PREVIEW_ROW_COUNT, totalRows))
           fileStore.setFullyLoaded(newFileId, false)
         }
       }
@@ -385,8 +386,8 @@ const handleConfigConfirm = async (config: CSVConfig) => {
         await loadData(file.id, 0, file.totalRows)
         fileStore.setFullyLoaded(file.id, true)
       } else {
-        // 大文件：只加载前 100 行预览
-        await loadData(file.id, 0, Math.min(100, file.totalRows))
+        // 大文件：只加载部分行预览
+        await loadData(file.id, 0, Math.min(PREVIEW_ROW_COUNT, file.totalRows))
         fileStore.setFullyLoaded(file.id, false)
       }
       ElMessage.success(`已打开文件: ${file.fileName}`)
@@ -761,6 +762,16 @@ onUnmounted(() => {
             </template>
           </el-table-column>
         </el-table>
+
+        <!-- 大文件预览提示 -->
+        <div v-if="isLargeFile && currentFile" class="preview-notice">
+          <el-alert
+            :title="`仅预览前 ${PREVIEW_ROW_COUNT} 行，共 ${currentFile.totalRows.toLocaleString()} 行`"
+            type="warning"
+            :closable="false"
+            show-icon
+          />
+        </div>
       </div>
     </el-main>
 
@@ -866,6 +877,10 @@ onUnmounted(() => {
   background-color: #f5f7fa;
   border-radius: 4px;
   border: 1px solid #e4e7ed;
+}
+
+.preview-notice {
+  margin-top: 12px;
 }
 
 .config-label {
